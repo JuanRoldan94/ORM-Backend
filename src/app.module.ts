@@ -2,9 +2,11 @@ import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AuthModule } from './auth/auth.module.js';
 import { ChoferesModule } from './choferes/choferes.module.js';
 import { ClientesModule } from './clientes/clientes.module.js';
 import { ExtraviosModule } from './extravios/extravios.module.js';
+import { FirebaseModule } from './firebase/firebase.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
@@ -23,6 +25,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'orm-backend',
     }),
     PrismaModule,
+    FirebaseModule,
+    AuthModule,
     MaintenanceModule,
     UsuariosModule,
     VehiculosModule,

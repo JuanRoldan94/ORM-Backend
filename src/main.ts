@@ -8,6 +8,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
   });
+  app.enableCors();
   // RB-1: los DTOs rechazan datos faltantes, de tipo incorrecto o campos que no existen.
   app.useGlobalPipes(
     new ValidationPipe({

@@ -8,11 +8,14 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { RolesPermitidos } from '../auth/roles.decorator.js';
+import { Roles } from '../generated/prisma/enums.js';
 import { MaintenanceScope } from '../maintenance/maintenance.decorator.js';
 import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto.js';
 import { UsuariosService } from './usuarios.service.js';
 
+@RolesPermitidos(Roles.Duenio, Roles.Administrador)
 @MaintenanceScope('USUARIOS')
 @Controller('usuarios')
 export class UsuariosController {

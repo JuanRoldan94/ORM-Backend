@@ -67,10 +67,11 @@ model Viaje {
 }
 
 model Usuario {
-  IdUsuario             Int    @id @default(autoincrement())
+  IdUsuario             Int     @id @default(autoincrement())
   Nombre                String
-  Mail                  String @unique
-  Contrasenia           String
+  Mail                  String  @unique
+  Contrasenia           String?
+  FirebaseUid           String? @unique
   Rol                   Roles
 
   Activo                Boolean  @default(true)

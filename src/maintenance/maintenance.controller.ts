@@ -3,10 +3,15 @@ import {
   Controller,
   ForbiddenException,
   Get,
-  Headers,
   Param,
   Patch,
 } from '@nestjs/common';
+import { Public } from '../auth/public.decorator.js';
+import { RolesPermitidos } from '../auth/roles.decorator.js';
+import {
+  UsuarioActual,
+  type UsuarioAutenticado,
+} from '../auth/usuario-actual.decorator.js';
 import { Roles } from '../generated/prisma/enums.js';
 import { UpdateMaintenanceDto } from './dto/update-maintenance.dto.js';
 import { MaintenanceService } from './maintenance.service.js';
@@ -16,6 +21,7 @@ export class MaintenanceController {
   constructor(private readonly maintenanceService: MaintenanceService) {}
 
   // GET /system/maintenance-status (público)
+  @Public()
   @Get('system/maintenance-status')
   async getStatus() {
     const checkGlobal = await this.maintenanceService.checkMaintenance('GLOBAL');
@@ -33,18 +39,16 @@ export class MaintenanceController {
   }
 
   // PATCH /admin/maintenance/:scope (protegido para administradores)
+  @RolesPermitidos(Roles.Duenio, Roles.Administrador)
   @Patch('admin/maintenance/:scope')
   async updateScope(
     @Param('scope') scope: string,
     @Body() dto: UpdateMaintenanceDto,
-    @Headers('x-user-role') role?: string,
+    @UsuarioActual() usuario?: UsuarioAutenticado,
   ) {
     if (
-      role !== Roles.Duenio &&
-      role !== Roles.Administrador &&
-      role !== 'Duenio' &&
-      role !== 'Administrador' &&
-      role !== 'Dueño'
+      !usuario ||
+      (usuario.Rol !== Roles.Duenio && usuario.Rol !== Roles.Administrador)
     ) {
       throw new ForbiddenException(
         'Solo los usuarios con rol Dueño o Administrador pueden configurar el modo mantenimiento',

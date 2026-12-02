@@ -25,29 +25,23 @@ export class MaintenanceGuard implements CanActivate {
     const path = req.path || req.url || '';
 
     // Reglas críticas de exclusión (evitar autobloqueo estricto):
-    // 1. Endpoints de status y administración de mantenimiento, auth y consulta de usuarios para inicio de sesión
+    // 1. Endpoints de status y administración de mantenimiento, health y auth
     if (
       path.startsWith('/system/maintenance-status') ||
       path.startsWith('/admin/maintenance') ||
       path.startsWith('/health') ||
-      path.startsWith('/auth') ||
-      (req.method === 'GET' && path === '/usuarios')
+      path.startsWith('/auth')
     ) {
       return true;
     }
 
-    // 2. Bypass para Administradores y Dueños
-    // Verifica encabezado provisorio o payload de usuario
-    const userRoleHeader = req.headers['x-user-role'] as string | undefined;
+    // 2. Bypass para Administradores y Dueños autenticados (rol real verificado en BD por AuthGuard)
     const reqUser = (req as unknown as { user?: { Rol?: string } }).user;
-    const effectiveRole = reqUser?.Rol ?? userRoleHeader;
+    const effectiveRole = reqUser?.Rol;
 
     if (
       effectiveRole === Roles.Duenio ||
-      effectiveRole === Roles.Administrador ||
-      effectiveRole === 'Duenio' ||
-      effectiveRole === 'Administrador' ||
-      effectiveRole === 'Dueño'
+      effectiveRole === Roles.Administrador
     ) {
       return true;
     }

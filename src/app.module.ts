@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AuditoriaModule } from './auditoria/auditoria.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ChoferesModule } from './choferes/choferes.module.js';
 import { ClientesModule } from './clientes/clientes.module.js';
@@ -26,6 +27,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     PrismaModule,
     FirebaseModule,
+    AuditoriaModule,
     AuthModule,
     MaintenanceModule,
     UsuariosModule,

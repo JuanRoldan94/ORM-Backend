@@ -9,6 +9,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { AuditarEntidad } from '../auditoria/auditoria.decorator.js';
 import { MaintenanceScope } from '../maintenance/maintenance.decorator.js';
 import { AsignarViajeDto } from './dto/asignar-viaje.dto.js';
 import { CambiarEstadoViajeDto } from './dto/cambiar-estado-viaje.dto.js';
@@ -17,6 +18,7 @@ import { FiltroViajesDto } from './dto/filtro-viajes.dto.js';
 import { UpdateViajeDto } from './dto/update-viaje.dto.js';
 import { ViajesService } from './viajes.service.js';
 
+@AuditarEntidad({ entidad: 'Viaje', campoId: 'IdViaje' })
 @MaintenanceScope('VIAJES')
 @Controller('viajes')
 export class ViajesController {

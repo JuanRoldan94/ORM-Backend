@@ -42,6 +42,12 @@ enum EstadoChofer {
   Vacaciones            @map("Vacaciones")
 }
 
+enum AccionAuditoria {
+  CREAR
+  MODIFICAR
+  ELIMINAR
+}
+
 model Viaje {
   IdViaje               Int @id @default(autoincrement())
   DireccionOrigen       String
@@ -79,6 +85,7 @@ model Usuario {
   UltimaModif           DateTime @updatedAt
 
   Viajes                Viaje[]
+  Auditorias            Auditoria[]
 }
 
 model Vehiculo {
@@ -153,4 +160,27 @@ model MaintenanceScope {
   updatedAt  DateTime @updatedAt @map("updated_at")
 
   @@map("maintenance_scopes")
+}
+
+model Auditoria {
+  IdAuditoria   Int             @id @default(autoincrement())
+  Entidad       String
+  EntidadId     String
+  Accion        AccionAuditoria
+  IdUsuario     Int?
+  UsuarioNombre String
+  UsuarioMail   String
+  UsuarioRol    String
+  Ruta          String
+  Metodo        String
+  Detalle       Json?
+  CreadoEl      DateTime        @default(now())
+
+  Usuario       Usuario?        @relation(fields: [IdUsuario], references: [IdUsuario], onDelete: SetNull)
+
+  @@index([Entidad, CreadoEl])
+  @@index([Accion, CreadoEl])
+  @@index([IdUsuario, CreadoEl])
+  @@index([CreadoEl])
+  @@map("auditorias")
 }

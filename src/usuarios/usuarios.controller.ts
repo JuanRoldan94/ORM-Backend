@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { AuditarEntidad } from '../auditoria/auditoria.decorator.js';
 import { EstablecerContraseniaDto } from '../auth/dto/auth-password.dto.js';
 import { RolesPermitidos } from '../auth/roles.decorator.js';
 import { Roles } from '../generated/prisma/enums.js';
@@ -16,6 +17,7 @@ import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto.js';
 import { UsuariosService } from './usuarios.service.js';
 
+@AuditarEntidad({ entidad: 'Usuario', campoId: 'IdUsuario' })
 @RolesPermitidos(Roles.Duenio, Roles.Administrador)
 @MaintenanceScope('USUARIOS')
 @Controller('usuarios')

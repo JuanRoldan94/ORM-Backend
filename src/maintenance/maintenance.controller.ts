@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
 } from '@nestjs/common';
+import { AuditarEntidad } from '../auditoria/auditoria.decorator.js';
 import { Public } from '../auth/public.decorator.js';
 import { RolesPermitidos } from '../auth/roles.decorator.js';
 import {
@@ -39,6 +40,7 @@ export class MaintenanceController {
   }
 
   // PATCH /admin/maintenance/:scope (protegido para administradores)
+  @AuditarEntidad({ entidad: 'MaintenanceScope', campoId: 'scope' })
   @RolesPermitidos(Roles.Duenio, Roles.Administrador)
   @Patch('admin/maintenance/:scope')
   async updateScope(

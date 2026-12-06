@@ -9,6 +9,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { AuditarEntidad } from '../auditoria/auditoria.decorator.js';
 import { MaintenanceScope } from '../maintenance/maintenance.decorator.js';
 import { ChoferesService } from './choferes.service.js';
 import { AsignarVehiculoDto } from './dto/asignar-vehiculo.dto.js';
@@ -16,6 +17,7 @@ import { CreateChoferDto } from './dto/create-chofer.dto.js';
 import { FiltroChoferesDto } from './dto/filtro-choferes.dto.js';
 import { UpdateChoferDto } from './dto/update-chofer.dto.js';
 
+@AuditarEntidad({ entidad: 'Chofer', campoId: 'IdChofer' })
 @MaintenanceScope('CHOFERES')
 @Controller('choferes')
 export class ChoferesController {

@@ -1,4 +1,6 @@
 import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
+import { AuditarEntidad } from '../auditoria/auditoria.decorator.js';
+import { AccionAuditoria } from '../generated/prisma/enums.js';
 import { AuthService } from './auth.service.js';
 import {
   EstablecerContraseniaDto,
@@ -24,6 +26,11 @@ export class AuthController {
     return usuario;
   }
 
+  @AuditarEntidad({
+    entidad: 'Usuario',
+    campoId: 'IdUsuario',
+    accion: AccionAuditoria.MODIFICAR,
+  })
   @Patch('contrasenia')
   establecerMiContrasenia(
     @UsuarioActual() usuario: UsuarioAutenticado,

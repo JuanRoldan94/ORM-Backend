@@ -2,13 +2,15 @@ import { randomBytes } from 'node:crypto';
 import {
   ForbiddenException,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { DecodedIdToken } from 'firebase-admin/auth';
+import { AuditoriaService } from '../auditoria/auditoria.service.js';
 import { hashContrasenia } from '../common/contrasenia.js';
 import { FirebaseService } from '../firebase/firebase.service.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { Roles } from '../generated/prisma/enums.js';
+import { AccionAuditoria, Roles } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { UsuarioAutenticado } from './usuario-actual.decorator.js';
 
@@ -19,6 +21,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly firebaseService: FirebaseService,
+    @Optional() private readonly auditoriaService?: AuditoriaService,
   ) {}
 
   async sincronizarUsuarioDesdeFirebase(
@@ -61,7 +64,7 @@ export class AuthService {
         : email.split('@')[0].slice(0, 191);
 
     try {
-      return await this.prisma.usuario.create({
+      const nuevoUsuario = await this.prisma.usuario.create({
         data: {
           Nombre: nombreDisplay,
           Mail: email.slice(0, 191),
@@ -71,6 +74,26 @@ export class AuthService {
         },
         omit: SIN_CONTRASENIA,
       });
+      await this.auditoriaService?.registrar({
+        Entidad: 'Usuario',
+        EntidadId: String(nuevoUsuario.IdUsuario),
+        Accion: AccionAuditoria.CREAR,
+        IdUsuario: nuevoUsuario.IdUsuario,
+        UsuarioNombre: nuevoUsuario.Nombre,
+        UsuarioMail: nuevoUsuario.Mail,
+        UsuarioRol: nuevoUsuario.Rol,
+        Ruta: '/auth/session',
+        Metodo: 'POST',
+        Detalle: {
+          origen: 'Auto-registro Firebase Auth',
+          resumen: {
+            Nombre: nuevoUsuario.Nombre,
+            Mail: nuevoUsuario.Mail,
+            Rol: nuevoUsuario.Rol,
+          },
+        },
+      });
+      return nuevoUsuario;
     } catch (error) {
       // Manejo de condición de carrera si dos peticiones llegan juntas en el primer login
       if (

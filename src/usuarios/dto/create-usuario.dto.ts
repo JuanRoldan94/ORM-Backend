@@ -19,7 +19,7 @@ export class CreateUsuarioDto {
   Mail: string;
 
   @IsString()
-  @MinLength(8)
+  @MinLength(6)
   @MaxLength(100)
   Contrasenia: string;
 

@@ -93,7 +93,7 @@ export class FirebaseService implements OnModuleInit {
     return this.firebaseApp !== null;
   }
 
-  async verifyIdToken(idToken: string): Promise<DecodedIdToken> {
+  private obtenerAuth() {
     if (!this.firebaseApp) {
       this.firebaseApp = this.inicializarApp();
     }
@@ -102,7 +102,112 @@ export class FirebaseService implements OnModuleInit {
         'Firebase Auth no está configurado en el servidor. Revisá las variables FIREBASE_* en el archivo .env del backend.',
       );
     }
+    return getAuth(this.firebaseApp);
+  }
 
-    return getAuth(this.firebaseApp).verifyIdToken(idToken, true);
+  private esErrorFirebaseCode(error: unknown, code: string): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === code
+    );
+  }
+
+  async verifyIdToken(idToken: string): Promise<DecodedIdToken> {
+    return this.obtenerAuth().verifyIdToken(idToken, true);
+  }
+
+  async asegurarUsuarioConContrasenia(datos: {
+    uid?: string | null;
+    email: string;
+    password: string;
+    displayName?: string;
+    revocarTokens?: boolean;
+  }): Promise<string> {
+    const fbAuth = this.obtenerAuth();
+    const emailNormalizado = datos.email.trim().toLowerCase();
+
+    try {
+      let fbUser = null;
+      if (datos.uid) {
+        try {
+          fbUser = await fbAuth.getUser(datos.uid);
+        } catch (err) {
+          if (!this.esErrorFirebaseCode(err, 'auth/user-not-found')) {
+            throw err;
+          }
+        }
+      }
+
+      if (!fbUser) {
+        try {
+          fbUser = await fbAuth.getUserByEmail(emailNormalizado);
+        } catch (err) {
+          if (!this.esErrorFirebaseCode(err, 'auth/user-not-found')) {
+            throw err;
+          }
+        }
+      }
+
+      if (fbUser) {
+        await fbAuth.updateUser(fbUser.uid, {
+          email: emailNormalizado,
+          password: datos.password,
+          ...(datos.displayName ? { displayName: datos.displayName } : {}),
+          disabled: false,
+        });
+        if (datos.revocarTokens) {
+          await fbAuth.revokeRefreshTokens(fbUser.uid);
+        }
+        return fbUser.uid;
+      }
+
+      const creado = await fbAuth.createUser({
+        email: emailNormalizado,
+        password: datos.password,
+        ...(datos.displayName ? { displayName: datos.displayName } : {}),
+      });
+      return creado.uid;
+    } catch (error) {
+      if (this.esErrorFirebaseCode(error, 'auth/configuration-not-found')) {
+        throw new ServiceUnavailableException(
+          'Firebase Authentication aún no está habilitado en Firebase Console para este proyecto.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async actualizarPerfilEnFirebase(datos: {
+    uid: string;
+    email?: string;
+    displayName?: string;
+  }): Promise<void> {
+    if (!this.estaConfigurado()) return;
+    try {
+      const fbAuth = this.obtenerAuth();
+      await fbAuth.updateUser(datos.uid, {
+        ...(datos.email ? { email: datos.email.trim().toLowerCase() } : {}),
+        ...(datos.displayName ? { displayName: datos.displayName } : {}),
+      });
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo actualizar el perfil en Firebase para uid ${datos.uid}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  async deshabilitarUsuario(uid: string): Promise<void> {
+    if (!this.estaConfigurado()) return;
+    try {
+      const fbAuth = this.obtenerAuth();
+      await fbAuth.updateUser(uid, { disabled: true });
+      await fbAuth.revokeRefreshTokens(uid);
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo deshabilitar usuario en Firebase para uid ${uid}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }

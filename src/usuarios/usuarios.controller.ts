@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { EstablecerContraseniaDto } from '../auth/dto/auth-password.dto.js';
 import { RolesPermitidos } from '../auth/roles.decorator.js';
 import { Roles } from '../generated/prisma/enums.js';
 import { MaintenanceScope } from '../maintenance/maintenance.decorator.js';
@@ -39,6 +40,14 @@ export class UsuariosController {
   @Patch(':id')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateUsuarioDto) {
     return this.usuariosService.update(id, dto);
+  }
+
+  @Patch(':id/contrasenia')
+  establecerContrasenia(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: EstablecerContraseniaDto,
+  ) {
+    return this.usuariosService.establecerContrasenia(id, dto.Contrasenia);
   }
 
   @Delete(':id')

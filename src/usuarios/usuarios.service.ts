@@ -3,8 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Roles } from '../generated/prisma/enums.js';
 import { hashContrasenia } from '../common/contrasenia.js';
+import { FirebaseService } from '../firebase/firebase.service.js';
+import { Roles } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto.js';
@@ -14,12 +15,31 @@ const SIN_CONTRASENIA = { Contrasenia: true } as const;
 
 @Injectable()
 export class UsuariosService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly firebaseService: FirebaseService,
+  ) {}
 
   async create(dto: CreateUsuarioDto) {
-    const { Contrasenia, ...datos } = dto;
+    const { Contrasenia, Mail, Nombre, ...datos } = dto;
+    const mailNormalizado = Mail.trim().toLowerCase();
+
+    const firebaseUid = this.firebaseService.estaConfigurado()
+      ? await this.firebaseService.asegurarUsuarioConContrasenia({
+          email: mailNormalizado,
+          password: Contrasenia,
+          displayName: Nombre.trim(),
+        })
+      : null;
+
     return this.prisma.usuario.create({
-      data: { ...datos, Contrasenia: await hashContrasenia(Contrasenia) },
+      data: {
+        ...datos,
+        Nombre: Nombre.trim(),
+        Mail: mailNormalizado,
+        Contrasenia: await hashContrasenia(Contrasenia),
+        ...(firebaseUid ? { FirebaseUid: firebaseUid } : {}),
+      },
       omit: SIN_CONTRASENIA,
     });
   }
@@ -44,13 +64,57 @@ export class UsuariosService {
   }
 
   async update(id: number, dto: UpdateUsuarioDto) {
-    await this.findOne(id);
-    const { Contrasenia, ...datos } = dto;
+    const actual = await this.findOne(id);
+    const { Contrasenia, Mail, Nombre, ...datos } = dto;
+    const mailFinal = Mail ? Mail.trim().toLowerCase() : actual.Mail;
+    const nombreFinal = Nombre ? Nombre.trim() : actual.Nombre;
+
+    let firebaseUid = actual.FirebaseUid;
+    if (Contrasenia && this.firebaseService.estaConfigurado()) {
+      firebaseUid = await this.firebaseService.asegurarUsuarioConContrasenia({
+        uid: actual.FirebaseUid,
+        email: mailFinal,
+        password: Contrasenia,
+        displayName: nombreFinal,
+        revocarTokens: true,
+      });
+    } else if (actual.FirebaseUid && (Mail || Nombre)) {
+      await this.firebaseService.actualizarPerfilEnFirebase({
+        uid: actual.FirebaseUid,
+        email: Mail ? mailFinal : undefined,
+        displayName: Nombre ? nombreFinal : undefined,
+      });
+    }
+
     return this.prisma.usuario.update({
       where: { IdUsuario: id },
-      data: Contrasenia
-        ? { ...datos, Contrasenia: await hashContrasenia(Contrasenia) }
-        : datos,
+      data: {
+        ...datos,
+        ...(Mail ? { Mail: mailFinal } : {}),
+        ...(Nombre ? { Nombre: nombreFinal } : {}),
+        ...(firebaseUid !== actual.FirebaseUid ? { FirebaseUid: firebaseUid } : {}),
+        ...(Contrasenia ? { Contrasenia: await hashContrasenia(Contrasenia) } : {}),
+      },
+      omit: SIN_CONTRASENIA,
+    });
+  }
+
+  async establecerContrasenia(id: number, nuevaContrasenia: string) {
+    const usuario = await this.findOne(id);
+    const firebaseUid = await this.firebaseService.asegurarUsuarioConContrasenia({
+      uid: usuario.FirebaseUid,
+      email: usuario.Mail,
+      password: nuevaContrasenia,
+      displayName: usuario.Nombre,
+      revocarTokens: true,
+    });
+
+    return this.prisma.usuario.update({
+      where: { IdUsuario: id },
+      data: {
+        Contrasenia: await hashContrasenia(nuevaContrasenia),
+        ...(usuario.FirebaseUid !== firebaseUid ? { FirebaseUid: firebaseUid } : {}),
+      },
       omit: SIN_CONTRASENIA,
     });
   }
@@ -70,6 +134,10 @@ export class UsuariosService {
           'No se puede desactivar al único usuario con rol Dueño o Administrador del sistema',
         );
       }
+    }
+
+    if (usuario.FirebaseUid) {
+      await this.firebaseService.deshabilitarUsuario(usuario.FirebaseUid);
     }
 
     return this.prisma.usuario.update({

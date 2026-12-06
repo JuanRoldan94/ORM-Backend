@@ -1,9 +1,12 @@
+import { randomBytes } from 'node:crypto';
 import {
   ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { DecodedIdToken } from 'firebase-admin/auth';
+import { hashContrasenia } from '../common/contrasenia.js';
+import { FirebaseService } from '../firebase/firebase.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { Roles } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -13,7 +16,10 @@ const SIN_CONTRASENIA = { Contrasenia: true } as const;
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly firebaseService: FirebaseService,
+  ) {}
 
   async sincronizarUsuarioDesdeFirebase(
     decoded: DecodedIdToken,
@@ -86,5 +92,52 @@ export class AuthService {
       }
       throw error;
     }
+  }
+
+  async establecerMiContrasenia(
+    usuario: UsuarioAutenticado,
+    nuevaContrasenia: string,
+  ): Promise<{ ok: true }> {
+    const firebaseUid =
+      await this.firebaseService.asegurarUsuarioConContrasenia({
+        uid: usuario.FirebaseUid,
+        email: usuario.Mail,
+        password: nuevaContrasenia,
+        displayName: usuario.Nombre,
+        revocarTokens: false,
+      });
+
+    await this.prisma.usuario.update({
+      where: { IdUsuario: usuario.IdUsuario },
+      data: {
+        Contrasenia: await hashContrasenia(nuevaContrasenia),
+        ...(usuario.FirebaseUid !== firebaseUid ? { FirebaseUid: firebaseUid } : {}),
+      },
+    });
+
+    return { ok: true };
+  }
+
+  async prepararRecuperacion(mail: string): Promise<{ ok: true }> {
+    const emailNormalizado = mail.trim().toLowerCase();
+    const usuario = await this.prisma.usuario.findFirst({
+      where: { Mail: emailNormalizado, Activo: true },
+    });
+
+    if (usuario && !usuario.FirebaseUid && this.firebaseService.estaConfigurado()) {
+      const claveTemporal = randomBytes(24).toString('base64url');
+      const firebaseUid =
+        await this.firebaseService.asegurarUsuarioConContrasenia({
+          email: usuario.Mail,
+          password: claveTemporal,
+          displayName: usuario.Nombre,
+        });
+      await this.prisma.usuario.update({
+        where: { IdUsuario: usuario.IdUsuario },
+        data: { FirebaseUid: firebaseUid },
+      });
+    }
+
+    return { ok: true };
   }
 }
